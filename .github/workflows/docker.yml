@@ -55,7 +55,7 @@ jobs:
           context: .
           push: true
           pull: true
-          no-cache: ${{ github.event_name == 'schedule' }}
+          no-cache: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
           platforms: linux/arm64
           tags: |
             ghcr.io/rtfpessoa/gocorsproxy:latest
