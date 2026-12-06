@@ -1,32 +1,23 @@
-# -------- Build stage --------
-FROM golang:1.25-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1-alpine AS builder
+
+ARG TARGETOS
+ARG TARGETARCH
 
 WORKDIR /app
 
-# Install git (needed for go modules sometimes)
-RUN apk add --no-cache git
-
-# Copy go mod files first for better layer caching
 COPY go.mod ./
 RUN go mod download
 
-# Copy the rest of the source
-COPY . .
+COPY *.go ./
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o gocorsproxy
 
-# Build static binary
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
-    go build -o gocorsproxy
+FROM gcr.io/distroless/static-debian12:nonroot
 
-# -------- Runtime stage --------
-FROM gcr.io/distroless/base-debian12
+LABEL org.opencontainers.image.source=https://github.com/rtfpessoa/gocorsproxy
+LABEL org.opencontainers.image.description="CORS proxy restricted to allowed origins and public destinations."
 
-WORKDIR /app
+COPY --from=builder /app/gocorsproxy /gocorsproxy
 
-# Copy binary from builder
-COPY --from=builder /app/gocorsproxy /app/gocorsproxy
-
-# Expose the app port
 EXPOSE 8111
-
-# Run the binary
-ENTRYPOINT ["/app/gocorsproxy"]
+USER nonroot:nonroot
+ENTRYPOINT ["/gocorsproxy"]
